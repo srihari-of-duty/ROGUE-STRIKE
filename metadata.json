@@ -1,0 +1,6 @@
+{
+  "name": "Rogue Strike",
+  "description": "Real-life camera-based 1v1 multiplayer tactical AR/VR shooting game with live hit-zone tracking, realistic weapons, magazine limits, and foggy blood damage effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

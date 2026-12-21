@@ -1,0 +1,204 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidZoneDamage(zone, dmg) {
+      return (zone == 'HEAD' && dmg == 60) ||
+             (zone == 'UPPER_CHEST' && dmg == 20) ||
+             (zone == 'CHEST' && dmg == 15) ||
+             (zone == 'UNDER_CHEST' && dmg == 10);
+    }
+
+    function isValidUserProfile(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 24 &&
+             d.preferredWeapon in ['M9', 'MP5K', 'M4A1', 'SR25'] &&
+             d.matchesPlayed is int && d.matchesPlayed >= 0 &&
+             d.wins is int && d.wins >= 0 &&
+             d.kills is int && d.kills >= 0 &&
+             d.headshots is int && d.headshots >= 0 &&
+             (!('rp' in d) || (d.rp is int && d.rp >= 0 && d.rp <= 20000)) &&
+             (!('xp' in d) || (d.xp is int && d.xp >= 0 && d.xp <= 10000000)) &&
+             (!('coins' in d) || (d.coins is int && d.coins >= 0 && d.coins <= 10000000)) &&
+             (!('matches1v1' in d) || (d.matches1v1 is int && d.matches1v1 >= 0)) &&
+             (!('matches4v4' in d) || (d.matches4v4 is int && d.matches4v4 >= 0)) &&
+             (!('wins1v1' in d) || (d.wins1v1 is int && d.wins1v1 >= 0)) &&
+             (!('wins4v4' in d) || (d.wins4v4 is int && d.wins4v4 >= 0)) &&
+             (!('deaths' in d) || (d.deaths is int && d.deaths >= 0)) &&
+             (!('healsUsed' in d) || (d.healsUsed is int && d.healsUsed >= 0)) &&
+             (!('winStreak' in d) || (d.winStreak is int && d.winStreak >= 0)) &&
+             (!('bestStreak' in d) || (d.bestStreak is int && d.bestStreak >= 0)) &&
+             (!('weaponUpgrades' in d) || d.weaponUpgrades is map) &&
+             d.createdAt is timestamp && d.createdAt <= request.time &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(d) {
+      return d.userId is string && d.userId.size() <= 128 &&
+             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 24 &&
+             d.rp is int && d.rp >= 0 && d.rp <= 20000 &&
+             d.level is int && d.level >= 1 && d.level <= 500 &&
+             d.wins is int && d.wins >= 0 &&
+             d.matchesPlayed is int && d.matchesPlayed >= 0 &&
+             (!('kills' in d) || (d.kills is int && d.kills >= 0)) &&
+             (!('headshots' in d) || (d.headshots is int && d.headshots >= 0)) &&
+             (!('winStreak' in d) || (d.winStreak is int && d.winStreak >= 0)) &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidMatchBase(d) {
+      return d.hostUid is string && d.hostUid.size() <= 128 &&
+             d.guestUid is string && d.guestUid.size() <= 128 &&
+             d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 24 &&
+             d.guestName is string && d.guestName.size() <= 24 &&
+             d.memberUids is list && d.memberUids.size() >= 1 && d.memberUids.size() <= 8 &&
+             d.status in ['WAITING', 'SYNC_CHECK', 'ACTIVE', 'FINISHED'] &&
+             d.winnerUid is string && d.winnerUid.size() <= 128 &&
+             d.hostHp is int && d.hostHp >= 0 && d.hostHp <= 100 &&
+             d.guestHp is int && d.guestHp >= 0 && d.guestHp <= 100 &&
+             d.hostWeapon in ['M9', 'MP5K', 'M4A1', 'SR25'] &&
+             d.guestWeapon in ['M9', 'MP5K', 'M4A1', 'SR25'] &&
+             d.lastShotDamage in [0, 10, 15, 20, 60] &&
+             d.lastShotZone in ['NONE', 'HEAD', 'UPPER_CHEST', 'CHEST', 'UNDER_CHEST'] &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    // Owner-isolated user profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'callsign', 'preferredWeapon', 'matchesPlayed', 'wins', 'kills', 'headshots', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'preferredWeapon', 'matchesPlayed', 'matches1v1', 'matches4v4',
+                         'wins', 'wins1v1', 'wins4v4', 'kills', 'deaths', 'headshots', 'healsUsed',
+                         'rp', 'xp', 'coins', 'winStreak', 'bestStreak', 'weaponUpgrades', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // Public non-PII competitive ranking leaderboard (owner-writable)
+    match /leaderboard/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       isValidLeaderboardEntry(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       isValidLeaderboardEntry(incoming());
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 1v1 & 4v4 real-time combat rooms
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (
+        existing().status == 'WAITING' ||
+        request.auth.uid in existing().memberUids
+      );
+
+      allow list: if isSignedIn() && (
+        existing().status == 'WAITING' ||
+        request.auth.uid in existing().memberUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       matchId.size() == 6 &&
+                       isValidMatchBase(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().winnerUid == '' &&
+                       incoming().hostHp == 100 &&
+                       incoming().guestHp == 100 &&
+                       incoming().lastShotDamage == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       isValidMatchBase(incoming()) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // 1. Join WAITING room (1v1 or 4v4)
+                         (existing().status == 'WAITING' &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          existing().memberUids.size() < (('maxPlayers' in existing()) ? existing().maxPlayers : 2) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'guestUid', 'guestName', 'guestWeapon', 'memberUids', 'alphaUids', 'bravoUids',
+                            'playerNames', 'playerHp', 'playerKills', 'status', 'syncStartMs', 'updatedAt'
+                          ])) ||
+                         // 2. Host starts 10s server sync check (from WAITING with >= 2 players)
+                         (existing().status == 'WAITING' &&
+                          request.auth.uid == existing().hostUid &&
+                          existing().memberUids.size() >= 2 &&
+                          incoming().status == 'SYNC_CHECK' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'syncStartMs', 'healPads', 'updatedAt'])) ||
+                         // 3. Any member advances SYNC_CHECK -> ACTIVE after check finishes
+                         (existing().status == 'SYNC_CHECK' &&
+                          request.auth.uid in existing().memberUids &&
+                          incoming().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastPingMs', 'healPads', 'updatedAt'])) ||
+                         // 4. Real-time shot damage update (validated exact zone dmg -10/-15/-20/-60)
+                         (existing().status == 'ACTIVE' &&
+                          request.auth.uid in existing().memberUids &&
+                          incoming().lastShotByUid == request.auth.uid &&
+                          incoming().lastShotTargetUid in existing().memberUids &&
+                          incoming().lastShotTargetUid != request.auth.uid &&
+                          isValidZoneDamage(incoming().lastShotZone, incoming().lastShotDamage) &&
+                          incoming().lastShotId.size() >= 6 &&
+                          incoming().lastShotId != existing().lastShotId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'hostHp', 'guestHp', 'playerHp', 'playerKills', 'alphaScore', 'bravoScore',
+                            'hostHits', 'guestHits', 'hostKills', 'guestKills',
+                            'status', 'winnerUid', 'winnerTeam',
+                            'lastShotId', 'lastShotByUid', 'lastShotTargetUid',
+                            'lastShotZone', 'lastShotDamage', 'lastShotWeapon', 'lastPingMs', 'updatedAt'
+                          ])) ||
+                         // 5. Real-time healing pad pickup (any member restores own HP up to 100)
+                         (existing().status == 'ACTIVE' &&
+                          request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['hostHp', 'guestHp', 'playerHp', 'healPads', 'updatedAt'])) ||
+                         // 6. Weapon switch & ping sync telemetry
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['hostWeapon', 'guestWeapon', 'lastPingMs', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+  }
+}

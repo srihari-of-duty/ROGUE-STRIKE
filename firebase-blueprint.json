@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player tactical profile, XP/level, competitive RP, coins, 1v1/4v4 stats, and gunsmith upgrades.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "preferredWeapon": { "type": "string", "enum": ["M9", "MP5K", "M4A1", "SR25"] },
+        "matchesPlayed": { "type": "integer" },
+        "matches1v1": { "type": "integer" },
+        "matches4v4": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "wins1v1": { "type": "integer" },
+        "wins4v4": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "headshots": { "type": "integer" },
+        "healsUsed": { "type": "integer" },
+        "rp": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "winStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "weaponUpgrades": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "callsign", "preferredWeapon", "matchesPlayed", "wins",
+        "kills", "headshots", "createdAt", "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII competitive ranking entry for global 1v1/4v4 leaderboards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "rp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "headshots": { "type": "integer" },
+        "winStreak": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "callsign", "rp", "level", "wins", "matchesPlayed", "updatedAt"]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Real-time 1v1 or 4v4 multiplayer AR/VR combat room with live HP map, 10s server sync check, and 3D AR healing points.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "guestName": { "type": "string" },
+        "mode": { "type": "string", "enum": ["1V1", "4V4"] },
+        "maxPlayers": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "alphaUids": { "type": "array" },
+        "bravoUids": { "type": "array" },
+        "playerNames": { "type": "object" },
+        "playerHp": { "type": "object" },
+        "playerKills": { "type": "object" },
+        "status": { "type": "string", "enum": ["WAITING", "SYNC_CHECK", "ACTIVE", "FINISHED"] },
+        "syncStartMs": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "winnerTeam": { "type": "string", "enum": ["", "ALPHA", "BRAVO"] },
+        "hostHp": { "type": "integer" },
+        "guestHp": { "type": "integer" },
+        "alphaScore": { "type": "integer" },
+        "bravoScore": { "type": "integer" },
+        "hostWeapon": { "type": "string", "enum": ["M9", "MP5K", "M4A1", "SR25"] },
+        "guestWeapon": { "type": "string", "enum": ["M9", "MP5K", "M4A1", "SR25"] },
+        "hostKills": { "type": "integer" },
+        "guestKills": { "type": "integer" },
+        "hostHits": { "type": "integer" },
+        "guestHits": { "type": "integer" },
+        "healPads": { "type": "array" },
+        "lastShotId": { "type": "string" },
+        "lastShotByUid": { "type": "string" },
+        "lastShotTargetUid": { "type": "string" },
+        "lastShotZone": { "type": "string", "enum": ["NONE", "HEAD", "UPPER_CHEST", "CHEST", "UNDER_CHEST"] },
+        "lastShotDamage": { "type": "integer", "enum": [0, 10, 15, 20, 60] },
+        "lastShotWeapon": { "type": "string", "enum": ["NONE", "M9", "MP5K", "M4A1", "SR25"] },
+        "lastPingMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostUid", "guestUid", "hostName", "guestName", "memberUids", "status", "winnerUid",
+        "hostHp", "guestHp", "hostWeapon", "guestWeapon", "hostKills", "guestKills",
+        "hostHits", "guestHits", "lastShotId", "lastShotByUid", "lastShotTargetUid",
+        "lastShotZone", "lastShotDamage", "lastShotWeapon", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-scoped tactical profile, XP/level, RP, coins, and gunsmith upgrades."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public competitive ranking leaderboard (no PII)."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Real-time 1v1 and 4v4 combat rooms keyed by 6-char room code."
+    }
+  }
+}
